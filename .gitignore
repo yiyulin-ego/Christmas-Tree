@@ -1,5 +1,4 @@
 node_modules/
+.DS_Store
 .wrangler/
-.dev.vars
-worker-configuration.d.ts
 dist-assets/

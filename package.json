@@ -3,13 +3,8 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "build:assets": "node scripts/build-assets.mjs",
-    "predev": "node scripts/build-assets.mjs",
-    "dev": "wrangler dev",
-    "predeploy": "node scripts/build-assets.mjs",
-    "deploy": "wrangler deploy"
-  },
-  "devDependencies": {
-    "wrangler": "^4.0.0"
+    "build": "node scripts/build-library.mjs",
+    "prestart": "node scripts/build-library.mjs",
+    "start": "node server/local-server.mjs"
   }
 }

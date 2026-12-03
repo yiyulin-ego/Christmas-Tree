@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
   <meta name="theme-color" content="#08111f" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="christmas-tree-api" content="" />
   <title>ShiLeiDeng's Christmas Tree</title>
   <style>
     :root {
@@ -42,18 +41,16 @@
     h1 { margin: 5px 0 0; font-size: clamp(25px, 7vw, 34px); line-height: 1; letter-spacing: -.04em; font-weight: 720; }
     .date { text-align: right; color: var(--muted); font-size: 12px; line-height: 1.45; }
     .date strong { display: block; color: var(--gold); font-size: 17px; font-weight: 600; }
-    .stage-shell { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 30px; background: linear-gradient(180deg, rgba(11,33,58,.85), rgba(5,16,28,.96)); box-shadow: var(--shadow); }
+    .stage-shell { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 30px; background: radial-gradient(circle at 50% 45%, #082537 0%, #04111d 46%, #02070e 100%); box-shadow: var(--shadow); }
     .stage-shell::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(112deg, rgba(255,255,255,.08), transparent 20%, transparent 76%, rgba(110,216,255,.06)); }
     .stage-viewport { position: relative; width: 100%; aspect-ratio: 1 / 1.1; min-height: 430px; touch-action: none; overflow: hidden; }
-    .scene { position: absolute; inset: 0; transform-origin: 50% 56%; transition: transform .18s cubic-bezier(.2,.8,.2,1); }
+    .scene { position: absolute; inset: 0; }
+    #starCanvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
     #treeCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-    .snow { position: absolute; inset: 0; pointer-events: none; opacity: .65; background-image: radial-gradient(circle, rgba(255,255,255,.8) 0 1px, transparent 1.6px), radial-gradient(circle, rgba(255,255,255,.4) 0 1px, transparent 1.4px); background-size: 70px 90px, 110px 130px; background-position: 20px 10px, 60px 50px; animation: drift 18s linear infinite; }
-    @keyframes drift { to { background-position: 20px 100px, 60px 170px; } }
     .photo-layer { position: absolute; inset: 0; pointer-events: none; perspective: 850px; transform-style: preserve-3d; }
     .polaroid { position: absolute; width: 100px; padding: 7px 7px 20px; border-radius: 4px; background: #fcf9f2; box-shadow: 0 10px 22px rgba(0,0,0,.35); transform: translate(-50%, -50%) rotate(var(--tilt)); pointer-events: auto; user-select: none; touch-action: none; will-change: transform, left, top, opacity; animation: arrive .5s cubic-bezier(.2,.8,.2,1) both; }
     @keyframes arrive { from { opacity: 0; transform: translate(-50%, -40%) scale(.75) rotate(var(--tilt)); } to { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(var(--tilt)); } }
     .polaroid img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: #d9e2ec; }
-    .polaroid figcaption { position: absolute; bottom: 4px; left: 0; right: 0; color: #6a7079; font-family: "Bradley Hand", "Marker Felt", cursive; font-size: 11px; text-align: center; }
     .polaroid .pin { position: absolute; width: 9px; height: 9px; top: -4px; left: calc(50% - 4px); border-radius: 50%; background: var(--rose); box-shadow: 0 0 0 2px rgba(255,255,255,.6), 0 2px 6px rgba(0,0,0,.3); }
     .stage-label { position: absolute; top: 16px; left: 16px; right: 16px; z-index: 2; display: flex; align-items: center; justify-content: space-between; pointer-events: none; }
     .live-pill, .zoom-pill { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 10px; border: 1px solid rgba(255,255,255,.12); border-radius: 999px; background: rgba(5,14,25,.42); backdrop-filter: blur(10px); color: var(--muted); font-size: 11px; }
@@ -81,15 +78,13 @@
     .control-btn:disabled { opacity: .48; cursor: not-allowed; }
     .control-btn[aria-busy="true"] { opacity: .7; cursor: wait; }
     .control-btn.secondary { border-color: rgba(255,255,255,.15); background: rgba(255,255,255,.06); color: var(--ink); }
-    .sync-input { min-width: 0; width: min(150px, 38vw); height: 38px; padding: 0 11px; border: 1px solid rgba(255,255,255,.15); border-radius: 11px; outline: 0; background: rgba(255,255,255,.06); color: var(--ink); font-size: 12px; }
     .control-btn[hidden] { display: none; }
-    .sync-input:focus { border-color: rgba(127,229,255,.55); box-shadow: 0 0 0 2px rgba(127,229,255,.1); }
     .access { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 15px; padding: 0 3px; color: var(--muted); font-size: 11px; }
     .access strong { color: var(--mint); font-weight: 600; }
     .access a { color: var(--cyan); text-decoration: none; }
     .footer-note { margin: 18px 4px 0; color: rgba(167,183,201,.7); font-size: 10px; line-height: 1.6; text-align: center; }
     .sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
-    /* 访客只看树：保留沉浸式画布和双指缩放，隐藏所有管理控件与说明。 */
+    /* 沉浸式画布：只保留圣诞树和手势交互。 */
     body.guest-mode { overflow: hidden; background: #050d18; }
     body.guest-mode .app { width: 100%; max-width: none; min-height: 100svh; padding: 0; }
     body.guest-mode .topbar,
@@ -107,125 +102,37 @@
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; } }
   </style>
 </head>
-<body>
+<body class="guest-mode">
   <main class="app">
-    <header class="topbar">
-      <div>
-        <div class="eyebrow">PRIVATE CHRISTMAS</div>
-        <h1>粒子圣诞树</h1>
-      </div>
-      <div class="date"><strong>12·25</strong>Winter memory</div>
-    </header>
-
     <section class="stage-shell" aria-label="可缩放的粒子圣诞树">
       <div class="stage-viewport" id="stageViewport">
+        <canvas id="starCanvas" aria-hidden="true"></canvas>
         <div class="scene" id="scene">
           <canvas id="treeCanvas" aria-label="由发光粒子组成的圣诞树"></canvas>
-          <div class="snow" aria-hidden="true"></div>
           <div class="photo-layer" id="photoLayer" aria-live="polite"></div>
         </div>
-        <div class="stage-label"><span class="live-pill">LIVE TREE</span><span class="zoom-pill" id="zoomPill">100%</span></div>
-        <div class="stage-tools" aria-label="缩放控制">
-          <button class="icon-btn" id="zoomOut" aria-label="缩小">−</button>
-          <span class="zoom-value" id="zoomValue">100%</span>
-          <button class="icon-btn" id="zoomIn" aria-label="放大">＋</button>
-          <button class="icon-btn" id="zoomReset" aria-label="重置缩放">↺</button>
-        </div>
-      </div>
-      <div class="info-row">
-        <div class="info-copy"><strong id="memoryTitle">把今年的光，留在树上</strong><span id="memoryHint">双指捏合缩放 · 左右滑动旋转树</span></div>
-        <span class="status-dot" aria-hidden="true"></span>
       </div>
     </section>
-
-    <section class="controls" aria-label="圣诞树控制台">
-      <div class="control-card">
-        <div class="control-icon" aria-hidden="true"><span class="glyph">✦</span></div>
-        <div class="control-copy"><strong>挂上拍立得照片</strong><span id="photoStatus">仅最高权限可从相册选择照片</span></div>
-        <button class="control-btn" id="photoBtn">选择照片</button>
-        <input class="sr-only" id="photoInput" type="file" accept="image/*" multiple />
-      </div>
-      <div class="control-card">
-        <div class="control-icon music" aria-hidden="true"><span class="glyph">♫</span></div>
-        <div class="control-copy"><strong>给树一首背景音乐</strong><span id="musicStatus">未选择音乐 · 点击后播放</span></div>
-        <button class="control-btn secondary" id="musicChangeBtn" hidden>更换</button>
-        <button class="control-btn secondary" id="musicBtn">选择音乐</button>
-        <input class="sr-only" id="musicInput" type="file" accept="audio/*" />
-      </div>
-      <div class="control-card">
-        <div class="control-icon" aria-hidden="true"><span class="glyph">⌁</span></div>
-        <div class="control-copy"><strong>云端同步密钥</strong><span>填写部署时设置的 OWNER_SECRET</span></div>
-        <input class="sync-input" id="syncKeyInput" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="OWNER_SECRET" />
-      </div>
-    </section>
-
-    <div class="access"><span id="roleText">访客模式 · 只能欣赏</span><a id="ownerLink" href="?role=owner">我是树的主人 →</a></div>
-    <p class="footer-note">照片和音乐会加密传输到你的私人同步空间。分享不带主人参数的链接，其他人将保持只读。</p>
   </main>
 
   <audio id="audio" loop playsinline preload="auto"></audio>
   <script>
-    const params = new URLSearchParams(location.search);
-    const isOwner = params.get('role') === 'owner';
-    const apiBase = (document.querySelector('meta[name="christmas-tree-api"]')?.content || '').replace(/\/$/, '');
-    const ownerKeyStorage = 'christmas-tree-owner-sync-key-v1';
-    document.body.classList.toggle('guest-mode', !isOwner);
     const canvas = document.getElementById('treeCanvas');
     const ctx = canvas.getContext('2d');
+    const starCanvas = document.getElementById('starCanvas');
+    const starCtx = starCanvas.getContext('2d');
     const stage = document.getElementById('stageViewport');
     const scene = document.getElementById('scene');
     const photoLayer = document.getElementById('photoLayer');
-    const photoBtn = document.getElementById('photoBtn');
-    const photoInput = document.getElementById('photoInput');
-    const musicBtn = document.getElementById('musicBtn');
-    const musicChangeBtn = document.getElementById('musicChangeBtn');
-    const musicInput = document.getElementById('musicInput');
     const audio = document.getElementById('audio');
-    const photoStatus = document.getElementById('photoStatus');
-    const musicStatus = document.getElementById('musicStatus');
-    const roleText = document.getElementById('roleText');
-    const ownerLink = document.getElementById('ownerLink');
-    const zoomValue = document.getElementById('zoomValue');
-    const zoomPill = document.getElementById('zoomPill');
-    const syncKeyInput = document.getElementById('syncKeyInput');
-    let cloudState = { photos: [], music: null, updatedAt: null };
-    let lastCloudSignature = '';
-    let guestAudioUnlocked = false;
-    let guestAudioPending = false;
+    let libraryState = { photos: [], music: null, updatedAt: null };
+    let lastLibrarySignature = '';
+    let audioUnlocked = false;
+    let audioPending = false;
 
-    const apiUrl = (path) => `${apiBase}${path}`;
-    const mediaUrl = (path) => /^https?:\/\//i.test(path) ? path : `${apiBase}${path}`;
+    const apiUrl = (path) => path;
+    const mediaUrl = (path) => path;
 
-    function icon(name) {
-      const paths = { lock: '<path d="M7 10V7a5 5 0 0 1 10 0v3"/><rect width="14" height="11" x="5" y="10" rx="2"/><path d="M12 14v3"/>', pause: '<rect width="4" height="12" x="6" y="6" rx="1"/><rect width="4" height="12" x="14" y="6" rx="1"/>', play: '<path d="m8 5 11 7-11 7z"/>' };
-      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths[name] + '</svg>';
-    }
-
-    if (!isOwner) {
-      photoBtn.disabled = true;
-      musicBtn.disabled = true;
-      photoInput.disabled = true;
-      musicInput.disabled = true;
-      photoBtn.innerHTML = icon('lock') + ' 仅主人';
-      musicBtn.innerHTML = icon('lock') + ' 仅主人';
-      roleText.textContent = '访客模式 · 只能欣赏';
-      ownerLink.textContent = '我是树的主人 →';
-    } else {
-      roleText.innerHTML = '<strong>最高权限已验证</strong> · 正在连接云端同步';
-      ownerLink.textContent = '分享只读链接 →';
-      const guestUrl = new URL(location.href);
-      guestUrl.searchParams.delete('role');
-      guestUrl.searchParams.delete('key');
-      ownerLink.href = guestUrl.toString();
-      photoStatus.textContent = '正在读取云端照片…';
-      musicStatus.textContent = '正在读取云端音乐…';
-      syncKeyInput.value = localStorage.getItem(ownerKeyStorage) || '';
-      syncKeyInput.addEventListener('change', () => {
-        const key = syncKeyInput.value.trim();
-        if (key) localStorage.setItem(ownerKeyStorage, key);
-        else localStorage.removeItem(ownerKeyStorage);
-      });
-    }
 
     const rand = (a,b) => a + Math.random() * (b-a);
     const particles = [];
@@ -236,45 +143,77 @@
     let cw = 1, ch = 1;
     let rotationY = 0;
     let rotationVelocity = .0018;
+    let renderZoom = 1;
     function resizeCanvas() {
       const rect = canvas.getBoundingClientRect();
       cw = rect.width; ch = rect.height;
       dpr = Math.min(2, window.devicePixelRatio || 1);
       canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      starCanvas.width = Math.round(cw * dpr); starCanvas.height = Math.round(ch * dpr);
+      starCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       particles.length = 0; stars.length = 0; ornaments.length = 0;
-      for (let i = 0; i < 980; i++) {
+      for (let i = 0; i < 1500; i++) {
         const y = rand(.07, .91);
         const level = (y - .07) / .84;
-        const maxRadius = .035 + level * .52;
+        const maxRadius = .04 + level * .62;
         const angle = rand(0, Math.PI * 2);
         const radius = Math.sqrt(Math.random()) * maxRadius;
         const hueRoll = Math.random();
         const hue = hueRoll < .48 ? 'mint' : hueRoll < .73 ? 'cyan' : hueRoll < .87 ? 'gold' : hueRoll < .95 ? 'violet' : 'rose';
-        particles.push({ x: Math.cos(angle) * radius, y, z: Math.sin(angle) * radius, size: rand(.65, 2.45) * (1 + level*.2), phase: rand(0, Math.PI*2), speed: rand(.5, 1.7), hue });
+        particles.push({ x: Math.cos(angle) * radius, y, z: Math.sin(angle) * radius, size: rand(.65, 2.45) * (1 + level*.2), phase: rand(0, Math.PI*2), speed: rand(.5, 1.7), hue, flare: Math.random() < .12 });
       }
-      for (let i = 0; i < 150; i++) stars.push({ x: rand(0,1), y: rand(0,1), size: rand(.35,1.35), phase: rand(0, Math.PI*2), speed: rand(.15,.7) });
+      for (let i = 0; i < 90; i++) {
+        const angle = (i / 90) * Math.PI * 2 + rand(-.03, .03);
+        const radius = .58 + Math.sin(i * 1.7) * .035;
+        particles.push({ x: Math.cos(angle) * radius, y: .93 + rand(-.012, .012), z: Math.sin(angle) * radius, size: rand(.8, 1.6), phase: rand(0, Math.PI*2), speed: rand(.8, 1.8), hue: i % 3 ? 'violet' : 'gold', flare: i % 5 === 0 });
+      }
+      for (let i = 0; i < 230; i++) stars.push({ x: rand(0,1), y: rand(0,1), size: rand(.3,1.15), alpha: rand(.18,.78), flare: Math.random() < .08 });
       const ornamentHues = ['gold','cyan','rose','violet','mint'];
       for (let i = 0; i < 54; i++) {
         const y = .16 + (i / 54) * .68 + rand(-.018,.018);
         const level = (y - .07) / .84;
-        const radius = .055 + level * .465;
+        const radius = .055 + level * .56;
         const angle = i * 2.41 + rand(-.16,.16);
         ornaments.push({ x: Math.cos(angle)*radius, y, z: Math.sin(angle)*radius, hue: ornamentHues[i % ornamentHues.length], phase: rand(0,Math.PI*2) });
       }
+      drawBackground();
     }
     function project(point) {
       const c = Math.cos(rotationY), s = Math.sin(rotationY);
       const rx = point.x * c - point.z * s;
       const rz = point.x * s + point.z * c;
       const perspective = .82 / (1.42 - rz);
-      return { x: cw*.5 + rx*cw*.82*perspective, y: ch*(.065 + point.y*.86), rz, perspective, scale: perspective };
+      const baseY = ch * (.065 + point.y * .86);
+      return {
+        x: cw * .5 + rx * cw * .82 * perspective * renderZoom,
+        y: ch * .5 + (baseY - ch * .5) * renderZoom,
+        rz,
+        perspective,
+        scale: perspective * renderZoom,
+      };
     }
-    function drawBackgroundStars(t) {
+    function drawBackground() {
+      starCtx.clearRect(0, 0, cw, ch);
+      const halo = starCtx.createRadialGradient(cw * .5, ch * .36, 0, cw * .5, ch * .48, ch * .72);
+      halo.addColorStop(0, 'rgba(28, 107, 130, .18)');
+      halo.addColorStop(.44, 'rgba(10, 48, 72, .08)');
+      halo.addColorStop(1, 'rgba(1, 6, 13, 0)');
+      starCtx.fillStyle = halo;
+      starCtx.fillRect(0, 0, cw, ch);
       for (const star of stars) {
-        const twinkle = .35 + .65 * ((Math.sin(t * star.speed + star.phase) + 1) / 2);
-        ctx.beginPath(); ctx.arc(star.x*cw, star.y*ch, star.size*(.7+twinkle*.5), 0, Math.PI*2);
-        ctx.fillStyle = `rgba(218,241,255,${.18+twinkle*.52})`; ctx.fill();
+        const x = star.x * cw;
+        const y = star.y * ch;
+        starCtx.fillStyle = `rgba(214,241,255,${star.alpha})`;
+        starCtx.fillRect(x - star.size * .5, y - star.size * .5, star.size, star.size);
+        if (star.flare) {
+          starCtx.beginPath();
+          starCtx.moveTo(x - star.size * 3, y); starCtx.lineTo(x + star.size * 3, y);
+          starCtx.moveTo(x, y - star.size * 3); starCtx.lineTo(x, y + star.size * 3);
+          starCtx.strokeStyle = `rgba(180,235,255,${star.alpha * .48})`;
+          starCtx.lineWidth = .55;
+          starCtx.stroke();
+        }
       }
     }
     function drawOrnaments(t) {
@@ -282,10 +221,18 @@
         const q = project(ornament);
         const [r,g,b] = colors[ornament.hue];
         const pulse = .75 + .25 * Math.sin(t * 1.5 + ornament.phase);
-        const radius = 2.2 * q.scale * pulse;
-        ctx.beginPath(); ctx.arc(q.x, q.y, radius * 3.6, 0, Math.PI*2); ctx.fillStyle = `rgba(${r},${g},${b},.12)`; ctx.fill();
-        ctx.beginPath(); ctx.arc(q.x, q.y, radius, 0, Math.PI*2); ctx.fillStyle = `rgba(${r},${g},${b},.96)`; ctx.fill();
-        ctx.beginPath(); ctx.arc(q.x-radius*.28, q.y-radius*.32, radius*.27, 0, Math.PI*2); ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fill();
+        const radius = 2.05 * q.scale * pulse;
+        ctx.save();
+        ctx.translate(q.x, q.y);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = `rgba(${r},${g},${b},.94)`;
+        ctx.shadowColor = `rgba(${r},${g},${b},.9)`;
+        ctx.shadowBlur = radius * 3.2;
+        ctx.fillRect(-radius*.62, -radius*.62, radius*1.24, radius*1.24);
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = 'rgba(255,255,255,.78)';
+        ctx.fillRect(-radius*.18, -radius*.18, radius*.45, radius*.45);
+        ctx.restore();
       }
     }
     function drawRibbon(t) {
@@ -293,7 +240,7 @@
       for (let i=0;i<=120;i++) {
         const y = .17 + i/120*.69;
         const level = (y-.07)/.84;
-        const radius = .06 + level*.47;
+        const radius = .06 + level*.56;
         const a = i*.27 + t*.34;
         points.push(project({ x: Math.cos(a)*radius, y, z: Math.sin(a)*radius }));
       }
@@ -305,20 +252,39 @@
       const t = time * .001;
       rotationY += rotationVelocity;
       rotationVelocity *= .965;
-      const glow = ctx.createRadialGradient(cw*.5, ch*.46, 5, cw*.5, ch*.5, ch*.58);
-      glow.addColorStop(0, 'rgba(92, 245, 218, .22)'); glow.addColorStop(.42, 'rgba(65, 160, 226, .06)'); glow.addColorStop(1, 'rgba(5, 16, 27, 0)');
+      const glow = ctx.createRadialGradient(cw*.5, ch*.46, 5, cw*.5, ch*.5, ch*.58*renderZoom);
+      glow.addColorStop(0, 'rgba(78, 240, 213, .16)'); glow.addColorStop(.42, 'rgba(52, 145, 210, .045)'); glow.addColorStop(1, 'rgba(2, 8, 15, 0)');
       ctx.fillStyle = glow; ctx.fillRect(0,0,cw,ch);
-      drawBackgroundStars(t);
       const projected = particles.map(p => ({ p, q: project(p) })).sort((a,b) => a.q.rz - b.q.rz);
+      ctx.globalCompositeOperation = 'lighter';
       for (const item of projected) {
         const p = item.p, q = item.q;
         const twinkle = .45 + .55 * Math.sin(t * p.speed + p.phase);
         const [r,g,b] = colors[p.hue];
         const depthAlpha = .42 + (q.rz + .6) * .42;
-        const radius = p.size * q.scale * (.78 + twinkle * .55);
-        ctx.beginPath(); ctx.arc(q.x, q.y, radius * 3.4, 0, Math.PI*2); ctx.fillStyle = `rgba(${r},${g},${b},${Math.max(.018, depthAlpha*.11)})`; ctx.fill();
-        ctx.beginPath(); ctx.arc(q.x, q.y, radius, 0, Math.PI*2); ctx.fillStyle = `rgba(${r},${g},${b},${Math.max(.08, depthAlpha*(.58 + twinkle*.42))})`; ctx.fill();
+        const core = Math.max(.55, p.size * q.scale * .33 * (.75 + twinkle * .5));
+        const flare = core * (p.flare ? 6.4 : 3.7);
+        const alpha = Math.max(.22, depthAlpha * (.5 + twinkle * .5));
+        ctx.strokeStyle = `rgba(${r},${g},${b},${alpha * .11})`;
+        ctx.lineWidth = Math.max(1.1, core * 1.15);
+        ctx.beginPath();
+        ctx.moveTo(q.x - flare*1.5, q.y); ctx.lineTo(q.x + flare*1.5, q.y);
+        ctx.moveTo(q.x, q.y - flare*1.5); ctx.lineTo(q.x, q.y + flare*1.5);
+        ctx.stroke();
+        ctx.strokeStyle = `rgba(${r},${g},${b},${alpha * .7})`;
+        ctx.lineWidth = Math.max(.5, core * .42);
+        ctx.beginPath();
+        ctx.moveTo(q.x - flare, q.y); ctx.lineTo(q.x + flare, q.y);
+        ctx.moveTo(q.x, q.y - flare); ctx.lineTo(q.x, q.y + flare);
+        if (p.flare) {
+          ctx.moveTo(q.x - flare*.5, q.y - flare*.5); ctx.lineTo(q.x + flare*.5, q.y + flare*.5);
+          ctx.moveTo(q.x + flare*.5, q.y - flare*.5); ctx.lineTo(q.x - flare*.5, q.y + flare*.5);
+        }
+        ctx.stroke();
+        ctx.fillStyle = `rgba(${r},${g},${b},${alpha})`;
+        ctx.fillRect(q.x - core * .42, q.y - core * .42, core * .84, core * .84);
       }
+      ctx.globalCompositeOperation = 'source-over';
       drawOrnaments(t); drawRibbon(t); drawStar(t); updatePhotoTransforms();
       requestAnimationFrame(drawTree);
     }
@@ -331,18 +297,12 @@
     }
     resizeCanvas(); requestAnimationFrame(drawTree); window.addEventListener('resize', resizeCanvas, { passive: true });
 
-    let zoom = 1;
     function setZoom(value) {
-      zoom = Math.max(.82, Math.min(1.72, value));
-      scene.style.transform = `scale(${zoom})`;
-      const text = Math.round(zoom*100) + '%'; zoomValue.textContent = text; zoomPill.textContent = text;
+      renderZoom = Math.max(.82, Math.min(1.9, value));
     }
-    document.getElementById('zoomIn').addEventListener('click', () => setZoom(zoom + .12));
-    document.getElementById('zoomOut').addEventListener('click', () => setZoom(zoom - .12));
-    document.getElementById('zoomReset').addEventListener('click', () => setZoom(1));
     let pinchStart = null, rotateStart = null;
     stage.addEventListener('touchstart', (e) => {
-      if (e.touches.length === 2) { pinchStart = { dist: dist(e.touches[0], e.touches[1]), zoom }; rotateStart = null; }
+      if (e.touches.length === 2) { pinchStart = { dist: dist(e.touches[0], e.touches[1]), zoom: renderZoom }; rotateStart = null; }
       else if (e.touches.length === 1) rotateStart = { x: e.touches[0].clientX, rotation: rotationY };
     }, { passive: true });
     stage.addEventListener('touchmove', (e) => {
@@ -353,7 +313,7 @@
     stage.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') { stage.setPointerCapture(e.pointerId); rotateStart = { x: e.clientX, rotation: rotationY }; } });
     stage.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && rotateStart) { const dx = e.clientX - rotateStart.x; rotationY = rotateStart.rotation + dx * .009; rotationVelocity = dx * .00025; } });
     stage.addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse') rotateStart = null; });
-    stage.addEventListener('wheel', (e) => { e.preventDefault(); setZoom(zoom + (e.deltaY < 0 ? .08 : -.08)); }, { passive: false });
+    stage.addEventListener('wheel', (e) => { e.preventDefault(); setZoom(renderZoom + (e.deltaY < 0 ? .08 : -.08)); }, { passive: false });
     function dist(a,b) { return Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY); }
 
     const placements = [
@@ -362,82 +322,42 @@
     ];
     let photoCount = 0;
 
-    function getOwnerSyncKey() {
-      const key = syncKeyInput.value.trim() || localStorage.getItem(ownerKeyStorage) || '';
-      if (key) localStorage.setItem(ownerKeyStorage, key);
-      if (!key) syncKeyInput.focus();
-      return key;
-    }
-
-    async function ownerRequest(path, formData) {
-      const key = getOwnerSyncKey();
-      if (!key) throw new Error('请先填写云端同步密钥');
-      const response = await fetch(apiUrl(path), {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${key}` },
-        body: formData,
-      });
-      const result = await response.json().catch(() => ({}));
-      if (response.status === 401) {
-        localStorage.removeItem(ownerKeyStorage);
-        syncKeyInput.value = '';
-        syncKeyInput.focus();
-      }
-      if (!response.ok) throw new Error(result.error || `同步失败（${response.status}）`);
-      return result;
-    }
-
-    async function loadCloudState(forceRender = false) {
-      const response = await fetch(apiUrl('/api/tree'), { cache: 'no-store' });
-      if (!response.ok) throw new Error('云端同步服务尚未连接');
+    async function loadLibrary(forceRender = false) {
+      const response = await fetch(apiUrl('/library.json'), { cache: 'no-store' });
+      if (!response.ok) throw new Error('本地照片服务尚未启动');
       const state = await response.json();
-      cloudState = {
+      libraryState = {
         photos: Array.isArray(state.photos) ? state.photos : [],
         music: state.music || null,
         updatedAt: state.updatedAt || null,
       };
-      const signature = JSON.stringify(cloudState);
-      if (forceRender || signature !== lastCloudSignature) {
-        renderCloudState();
-        lastCloudSignature = signature;
-      }
-      if (isOwner) {
-        roleText.innerHTML = '<strong>云端同步已连接</strong> · 照片和音乐会同步给访客';
+      const signature = JSON.stringify(libraryState);
+      if (forceRender || signature !== lastLibrarySignature) {
+        renderLibrary();
+        lastLibrarySignature = signature;
       }
     }
 
-    function renderCloudState() {
+    function renderLibrary() {
       photoLayer.replaceChildren();
       photoCount = 0;
-      cloudState.photos.forEach((photo) => {
+      libraryState.photos.forEach((photo) => {
         addPhoto(mediaUrl(photo.url), photo.name, photo.placement, photo.id);
       });
-      const count = cloudState.photos.length;
-      if (isOwner) {
-        photoStatus.textContent = count
-          ? `${count} 张照片已同步 · 会随树体旋转`
-          : '还没有云端照片，可从手机相册添加';
-      }
+      const count = libraryState.photos.length;
 
-      const nextMusicId = cloudState.music?.id || '';
+      const nextMusicId = libraryState.music?.id || '';
       const wasPlaying = Boolean(audio.src) && !audio.paused;
-      if (nextMusicId && audio.dataset.cloudId !== nextMusicId) {
-        audio.src = mediaUrl(cloudState.music.url);
-        audio.dataset.cloudId = nextMusicId;
+      if (nextMusicId && audio.dataset.localId !== nextMusicId) {
+        audio.src = mediaUrl(libraryState.music.url);
+        audio.dataset.localId = nextMusicId;
         audio.load();
         if (wasPlaying) audio.play().catch(() => {});
       } else if (!nextMusicId) {
         audio.pause();
         audio.removeAttribute('src');
-        delete audio.dataset.cloudId;
+        delete audio.dataset.localId;
         audio.load();
-      }
-      if (isOwner) {
-        musicStatus.textContent = cloudState.music
-          ? `已同步 · ${cloudState.music.name}`
-          : '还没有云端音乐，可从设备添加';
-        musicBtn.textContent = cloudState.music ? '播放音乐' : '选择音乐';
-        musicChangeBtn.hidden = !cloudState.music;
       }
     }
 
@@ -448,12 +368,12 @@
       figure.className = 'polaroid';
       if (remoteId) figure.dataset.photoId = remoteId;
       const level = (pos.y - .07) / .84;
-      const radius = .045 + level * .47;
+      const radius = .045 + level * .56;
       const tilt = Number(pos.t) || 0;
       const angle = Number(pos.a) || 0;
       figure._world = { x: Math.cos(angle) * radius, y: Number(pos.y), z: Math.sin(angle) * radius, angle, tilt };
       figure.style.setProperty('--tilt', `${tilt}deg`);
-      figure.innerHTML = `<span class="pin"></span><img alt="${escapeHtml(name || '圣诞照片')}" src="${escapeHtml(src)}"><figcaption>圣诞 · 2025</figcaption>`;
+      figure.innerHTML = `<span class="pin"></span><img alt="${escapeHtml(name || '圣诞照片')}" src="${escapeHtml(src)}">`;
       photoLayer.appendChild(figure);
     }
     function updatePhotoTransforms() {
@@ -473,163 +393,29 @@
     }
     function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
-    function loadPhotoElement(file) {
-      return new Promise((resolve, reject) => {
-        const objectUrl = URL.createObjectURL(file);
-        const image = new Image();
-        image.onload = () => {
-          URL.revokeObjectURL(objectUrl);
-          resolve(image);
-        };
-        image.onerror = () => {
-          URL.revokeObjectURL(objectUrl);
-          reject(new Error(`无法读取 ${file.name || '照片'}`));
-        };
-        image.src = objectUrl;
-      });
-    }
-
-    async function preparePhoto(file) {
-      if (!file.type.startsWith('image/')) throw new Error(`${file.name || '文件'} 不是图片`);
-      try {
-        const image = await loadPhotoElement(file);
-        const maxSide = 1600;
-        const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-        const context = canvas.getContext('2d');
-        context.fillStyle = '#fcf9f2';
-        context.fillRect(0, 0, canvas.width, canvas.height);
-        context.drawImage(image, 0, 0, canvas.width, canvas.height);
-        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', .84));
-        if (!blob) throw new Error('照片压缩失败');
-        return new File([blob], `${(file.name || 'photo').replace(/\.[^.]+$/, '')}.jpg`, { type: 'image/jpeg' });
-      } catch (error) {
-        if (file.size <= 8 * 1024 * 1024) return file;
-        throw error;
-      }
-    }
-
-    photoBtn.addEventListener('click', () => {
-      if (isOwner) photoInput.click();
-    });
-    photoInput.addEventListener('change', async () => {
-      if (!isOwner) return;
-      const files = Array.from(photoInput.files || []).filter((file) => file.type.startsWith('image/'));
-      photoInput.value = '';
-      if (!files.length) return;
-      if (!getOwnerSyncKey()) return;
-
-      photoBtn.disabled = true;
-      photoBtn.setAttribute('aria-busy', 'true');
-      photoBtn.textContent = '上传中';
-      try {
-        if (!lastCloudSignature) await loadCloudState();
-        const available = Math.max(0, placements.length - cloudState.photos.length);
-        if (!available) throw new Error(`最多挂 ${placements.length} 张照片`);
-        const accepted = files.slice(0, available);
-        photoStatus.textContent = `正在压缩并同步 ${accepted.length} 张照片…`;
-        const prepared = [];
-        for (const file of accepted) prepared.push(await preparePhoto(file));
-        const start = cloudState.photos.length;
-        const nextPlacements = prepared.map((_, index) => placements[(start + index) % placements.length]);
-        const form = new FormData();
-        prepared.forEach((file) => form.append('files', file, file.name));
-        form.append('placements', JSON.stringify(nextPlacements));
-        const state = await ownerRequest('/api/tree/photos', form);
-        cloudState = state;
-        renderCloudState();
-        lastCloudSignature = JSON.stringify(cloudState);
-        photoStatus.textContent = `${cloudState.photos.length} 张照片已同步给所有访客`;
-      } catch (error) {
-        photoStatus.textContent = error.message;
-      } finally {
-        photoBtn.disabled = false;
-        photoBtn.removeAttribute('aria-busy');
-        photoBtn.textContent = '选择照片';
-      }
-    });
-
-    musicBtn.addEventListener('click', async () => {
-      if (!isOwner) return;
-      if (!audio.src) {
-        musicInput.click();
-        return;
-      }
-      if (audio.paused) {
-        try {
-          await audio.play();
-          musicBtn.textContent = '暂停音乐';
-          musicStatus.textContent = `正在播放 · ${cloudState.music?.name || '背景音乐'}`;
-        } catch {
-          musicStatus.textContent = '音乐已同步，请再点击一次播放';
-        }
-      } else {
-        audio.pause();
-        musicBtn.textContent = '播放音乐';
-        musicStatus.textContent = cloudState.music ? `已暂停 · ${cloudState.music.name}` : '已暂停';
-      }
-    });
-
-    musicChangeBtn.addEventListener('click', () => musicInput.click());
-
-    musicInput.addEventListener('change', async () => {
-      if (!isOwner) return;
-      const file = musicInput.files?.[0];
-      musicInput.value = '';
-      if (!file) return;
-      if (!getOwnerSyncKey()) return;
-      musicBtn.disabled = true;
-      musicBtn.setAttribute('aria-busy', 'true');
-      musicBtn.textContent = '上传中';
-      try {
-        musicStatus.textContent = `正在同步 ${file.name}…`;
-        const form = new FormData();
-        form.append('file', file, file.name);
-        const state = await ownerRequest('/api/tree/music', form);
-        cloudState = state;
-        renderCloudState();
-        lastCloudSignature = JSON.stringify(cloudState);
-        musicStatus.textContent = `已同步给所有访客 · ${file.name}`;
-      } catch (error) {
-        musicStatus.textContent = error.message;
-      } finally {
-        musicBtn.disabled = false;
-        musicBtn.removeAttribute('aria-busy');
-        musicBtn.textContent = audio.src ? '播放音乐' : '选择音乐';
-      }
-    });
-
-    async function tryGuestPlayback() {
-      if (isOwner || guestAudioUnlocked || guestAudioPending || !audio.src) return;
-      guestAudioPending = true;
+    async function tryAutoplay() {
+      if (audioUnlocked || audioPending || !audio.src) return;
+      audioPending = true;
       try {
         await audio.play();
-        guestAudioUnlocked = true;
-        guestAudioPending = false;
+        audioUnlocked = true;
+        audioPending = false;
       } catch {
-        guestAudioPending = false;
+        audioPending = false;
       }
     }
-    stage.addEventListener('touchstart', tryGuestPlayback, { passive: true });
-    stage.addEventListener('touchend', tryGuestPlayback, { passive: true });
-    stage.addEventListener('pointerdown', tryGuestPlayback);
+    stage.addEventListener('touchstart', tryAutoplay, { passive: true });
+    stage.addEventListener('touchend', tryAutoplay, { passive: true });
+    stage.addEventListener('pointerdown', tryAutoplay);
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) loadCloudState().catch(() => {});
+      if (!document.hidden) loadLibrary().catch(() => {});
     });
-    window.addEventListener('focus', () => loadCloudState().catch(() => {}));
+    window.addEventListener('focus', () => loadLibrary().catch(() => {}));
 
-    loadCloudState().catch(() => {
-      if (isOwner) {
-        roleText.innerHTML = '<strong>云端同步未连接</strong> · 按 README 部署同步服务';
-        photoStatus.textContent = '无法读取云端照片';
-        musicStatus.textContent = '无法读取云端音乐';
-      }
-    });
+    loadLibrary().catch(() => {});
     window.setInterval(() => {
-      if (!document.hidden) loadCloudState().catch(() => {});
-    }, 30000);
+      if (!document.hidden) loadLibrary().catch(() => {});
+    }, 5000);
   </script>
 </body>
 </html>
