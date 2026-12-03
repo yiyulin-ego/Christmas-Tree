@@ -139,7 +139,7 @@
     </section>
   </main>
 
-  <audio id="audio" loop playsinline preload="auto"></audio>
+  <audio id="audio" loop playsinline preload="metadata"></audio>
   <script src="library.js"></script>
   <script>
     const canvas = document.getElementById('treeCanvas');
@@ -158,6 +158,13 @@
     let audioUnlocked = false;
     let audioPending = false;
     let slideshowRunning = false;
+
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+        .then(() => navigator.serviceWorker.ready)
+        .then(() => { document.documentElement.dataset.serviceWorker = 'ready'; })
+        .catch(() => { document.documentElement.dataset.serviceWorker = 'unavailable'; });
+    }
 
     const apiUrl = (path) => path;
     const mediaUrl = (path) => path;
@@ -508,6 +515,7 @@
       playSlideshow.hidden = true;
       stageShell.classList.add('warm');
       drawBackground();
+      audio.preload = 'auto';
       tryAutoplay();
       await delay(2000);
       if (expandedPhoto) togglePhoto(expandedPhoto);
@@ -526,6 +534,9 @@
         await delay(80);
       }
       slideshowRunning = false;
+      if (navigator.serviceWorker?.controller && audio.currentSrc) {
+        fetch(audio.currentSrc, { cache: 'force-cache' }).catch(() => {});
+      }
     }
     playSlideshow.addEventListener('click', startSlideshow);
     function togglePhoto(figure) {

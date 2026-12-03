@@ -1,5 +1,5 @@
 window.CHRISTMAS_LIBRARY = {
-  "updatedAt": "2026-12-03T15:00:04.957Z",
+  "updatedAt": "2026-12-03T15:10:23.579Z",
   "photos": [
     {
       "id": "photos:ChristmasIMAGE (1).webp",

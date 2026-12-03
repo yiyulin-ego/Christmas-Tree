@@ -15,6 +15,7 @@ const imageExtensions = new Set([".jpg", ".jpeg", ".png", ".webp", ".gif", ".hei
 const audioExtensions = new Set([".mp3", ".m4a", ".aac", ".wav", ".ogg", ".flac"]);
 const contentTypes = {
   ".html": "text/html; charset=utf-8",
+  ".js": "application/javascript; charset=utf-8",
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
   ".png": "image/png",
@@ -177,7 +178,7 @@ const server = http.createServer(async (request, response) => {
     }
     if (request.method === "GET" || request.method === "HEAD") {
       const filePath = path.resolve(projectRoot, pathname.slice(1));
-      const allowedExtensions = new Set([...imageExtensions, ...audioExtensions]);
+      const allowedExtensions = new Set([...imageExtensions, ...audioExtensions, ".js"]);
       if (filePath.startsWith(`${projectRoot}${path.sep}`) &&
           allowedExtensions.has(path.extname(filePath).toLowerCase())) {
         await serveFile(request, response, filePath, "public, max-age=60");
