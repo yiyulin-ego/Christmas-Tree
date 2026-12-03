@@ -16,6 +16,11 @@ const files = entries.filter(
 
 for (const file of files) {
   const source = path.join(photosDirectory, file.name);
+  await copyFile(source, path.join(backupDirectory, file.name));
+}
+
+for (const file of files) {
+  const source = path.join(photosDirectory, file.name);
   const output = path.join(photosDirectory, `${path.basename(file.name, path.extname(file.name))}.webp`);
   const temporary = `${output}.tmp`;
   await sharp(source)
@@ -26,8 +31,11 @@ for (const file of files) {
   const outputStat = await stat(temporary);
   if (!outputStat.size) throw new Error(`${file.name} 转换失败`);
   await rename(temporary, output);
-  await copyFile(source, path.join(backupDirectory, file.name));
-  await rm(source, { force: true });
+  try {
+    await rm(source, { force: true });
+  } catch {
+    console.warn(`WebP 已生成，但原图被占用，暂时保留：${file.name}`);
+  }
   console.log(`${file.name} -> ${path.basename(output)}`);
 }
 

@@ -21,15 +21,27 @@ async function listFiles(directory) {
     .sort((a, b) => a.localeCompare(b, "zh-CN", { numeric: true, sensitivity: "base" }));
 }
 
+function preferWebp(files) {
+  const webpNames = new Set(
+    files.filter((name) => path.extname(name).toLowerCase() === ".webp").map((name) => name.toLowerCase()),
+  );
+  return files.filter((name) => {
+    const extension = path.extname(name).toLowerCase();
+    if (extension === ".webp") return true;
+    const webpName = `${name.slice(0, -extension.length)}.webp`.toLowerCase();
+    return !webpNames.has(webpName);
+  });
+}
+
 const [rootFiles, photoFiles, musicFiles] = await Promise.all([
   listFiles(projectRoot),
   listFiles(photosDirectory),
   listFiles(musicDirectory),
 ]);
-const rootPhotos = rootFiles
+const rootPhotos = preferWebp(rootFiles)
   .filter((name) => imageExtensions.has(path.extname(name).toLowerCase()))
   .map((name) => ({ id: `root:${name}`, name, url: encodeURIComponent(name) }));
-const photos = photoFiles
+const photos = preferWebp(photoFiles)
   .filter((name) => imageExtensions.has(path.extname(name).toLowerCase()))
   .map((name) => ({ id: `photos:${name}`, name, url: `photos/${encodeURIComponent(name)}` }));
 const rootMusic = rootFiles.filter((name) => audioExtensions.has(path.extname(name).toLowerCase()));
