@@ -48,7 +48,7 @@
     #starCanvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
     #treeCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
     .photo-layer { position: absolute; inset: 0; pointer-events: none; perspective: 850px; transform-style: preserve-3d; }
-    .polaroid { position: absolute; width: 74px; padding: 5px 5px 15px; border-radius: 3px; background: #fcf9f2; box-shadow: 0 8px 20px rgba(0,0,0,.35); transform: translate(-50%, -50%) rotate(var(--tilt)); pointer-events: auto; cursor: zoom-in; user-select: none; touch-action: manipulation; will-change: transform, left, top, opacity; transition: width .22s ease, padding .22s ease, filter .22s ease; animation: arrive .5s cubic-bezier(.2,.8,.2,1) both; }
+    .polaroid { position: absolute; width: var(--photo-width, 50px); padding: 4px 4px 12px; border-radius: 3px; background: #fcf9f2; box-shadow: 0 8px 20px rgba(0,0,0,.35); transform: translate(-50%, -50%) rotate(var(--tilt)); pointer-events: auto; cursor: zoom-in; user-select: none; touch-action: manipulation; will-change: transform, left, top, opacity; transition: width .22s ease, padding .22s ease, filter .22s ease; animation: arrive .5s cubic-bezier(.2,.8,.2,1) both; }
     .polaroid.is-expanded { width: min(260px, 64vw); padding: 8px 8px 22px; cursor: zoom-out; filter: drop-shadow(0 18px 26px rgba(0,0,0,.48)); }
     .slideshow-play { position: absolute; top: max(20px, env(safe-area-inset-top)); right: 20px; z-index: 20; display: grid; place-items: center; width: 48px; height: 48px; border: 1px solid rgba(255,255,255,.2); border-radius: 50%; background: rgba(4,15,27,.62); color: #fff; box-shadow: 0 10px 30px rgba(0,0,0,.32), inset 0 0 20px rgba(127,229,255,.08); backdrop-filter: blur(14px); cursor: pointer; }
     .slideshow-play svg { width: 18px; height: 18px; margin-left: 2px; fill: currentColor; }
@@ -352,12 +352,24 @@
     function dist(a,b) { return Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY); }
 
     function makePlacement(index) {
-      const column = index % 5;
-      const row = Math.floor(index / 5);
+      const tiers = [
+        { count: 3, y: .29, offset: 0, width: 40 },
+        { count: 3, y: .44, offset: Math.PI / 3, width: 44 },
+        { count: 4, y: .59, offset: Math.PI / 4, width: 48 },
+        { count: 5, y: .75, offset: Math.PI / 5, width: 52 },
+      ];
+      let tierIndex = 0;
+      let offset = index;
+      while (offset >= tiers[tierIndex].count && tierIndex < tiers.length - 1) {
+        offset -= tiers[tierIndex].count;
+        tierIndex += 1;
+      }
+      const tier = tiers[tierIndex];
       return {
-        y: .24 + row * .145 + (column % 2) * .022,
-        a: column * Math.PI * 2 / 5 + row * .62,
-        t: [-7, 5, -3, 7, -5][index % 5],
+        y: tier.y,
+        a: tier.offset + offset * Math.PI * 2 / tier.count,
+        t: offset % 2 ? 4 : -4,
+        width: tier.width,
       };
     }
     let photoCount = 0;
@@ -407,6 +419,7 @@
       const tilt = Number(pos.t) || 0;
       const angle = Number(pos.a) || 0;
       figure._world = { x: Math.cos(angle) * radius, y: Number(pos.y), z: Math.sin(angle) * radius, angle, tilt };
+      figure.style.setProperty('--photo-width', `${Number(pos.width) || 50}px`);
       figure.style.setProperty('--tilt', `${tilt}deg`);
       figure.setAttribute('role', 'button');
       figure.setAttribute('tabindex', '0');
@@ -471,6 +484,7 @@
       updatePhotoTransforms();
     }
     function updatePhotoTransforms() {
+      const placed = [];
       Array.from(photoLayer.children).forEach((figure) => {
         if (!figure._world) return;
         if (figure === expandedPhoto) {
@@ -482,16 +496,22 @@
           return;
         }
         const p = project(figure._world);
+        placed.push({ figure, p });
+      });
+      const centerOffset = placed.length
+        ? -(placed.reduce((total, item) => total + item.p.x, 0) / placed.length - cw * .5)
+        : 0;
+      for (const { figure, p } of placed) {
         const front = Math.max(0, Math.min(1, (p.rz + .58) / 1.16));
         const faceTurn = Math.cos(rotationY + figure._world.angle) * 28;
         const tilt = figure._world.tilt + Math.sin(rotationY + figure._world.angle) * 5;
         const scale = .62 + p.scale * .5;
-        figure.style.left = `${p.x}px`;
+        figure.style.left = `${p.x + centerOffset}px`;
         figure.style.top = `${p.y}px`;
-        figure.style.opacity = `${expandedPhoto ? .16 : .3 + front * .7}`;
+        figure.style.opacity = `${expandedPhoto ? .2 : .5 + front * .5}`;
         figure.style.zIndex = String(Math.round((p.rz + 1) * 100));
         figure.style.transform = `translate(-50%, -50%) rotateZ(${tilt}deg) rotateY(${faceTurn}deg) scale(${scale})`;
-      });
+      }
     }
     function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
