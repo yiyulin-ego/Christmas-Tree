@@ -154,6 +154,15 @@ const server = http.createServer(async (request, response) => {
       sendJson(response, await buildLibrary());
       return;
     }
+    if (request.method === "GET" && pathname === "/library.js") {
+      const library = await buildLibrary();
+      response.writeHead(200, {
+        "content-type": "application/javascript; charset=utf-8",
+        "cache-control": "no-store",
+      });
+      response.end(`window.CHRISTMAS_LIBRARY = ${JSON.stringify(library)};`);
+      return;
+    }
     if (request.method === "GET" || request.method === "HEAD") {
       const filePath = path.resolve(projectRoot, pathname.slice(1));
       const allowedExtensions = new Set([...imageExtensions, ...audioExtensions]);

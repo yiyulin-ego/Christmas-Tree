@@ -52,4 +52,8 @@ const library = {
   music,
 };
 await writeFile(path.join(projectRoot, "library.json"), `${JSON.stringify(library, null, 2)}\n`);
+await writeFile(
+  path.join(projectRoot, "library.js"),
+  `window.CHRISTMAS_LIBRARY = ${JSON.stringify(library, null, 2)};\n`,
+);
 console.log(`library.json: ${library.photos.length} 张照片，${music ? music.name : "没有音乐"}`);

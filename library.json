@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-03T11:22:32.154Z",
+  "updatedAt": "2026-12-03T11:39:49.942Z",
   "photos": [
     {
       "id": "photos:christmas-demo.png",
@@ -8,8 +8,8 @@
     }
   ],
   "music": {
-    "id": "music:demo-christmas.wav",
-    "name": "demo-christmas.wav",
-    "url": "music/demo-christmas.wav"
+    "id": "music:M500000oytL63SbV9a.mp3",
+    "name": "M500000oytL63SbV9a.mp3",
+    "url": "music/M500000oytL63SbV9a.mp3"
   }
 }
