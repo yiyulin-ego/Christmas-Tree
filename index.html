@@ -180,7 +180,7 @@
       starCanvas.width = Math.round(cw * dpr); starCanvas.height = Math.round(ch * dpr);
       starCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       particles.length = 0; stars.length = 0; ornaments.length = 0;
-      for (let i = 0; i < 1500; i++) {
+      for (let i = 0; i < 3000; i++) {
         const y = rand(.07, .91);
         const level = (y - .07) / .84;
         const maxRadius = .04 + level * .62;
@@ -507,6 +507,7 @@
       stageShell.classList.add('warm');
       drawBackground();
       tryAutoplay();
+      await delay(2000);
       if (expandedPhoto) togglePhoto(expandedPhoto);
       photoLayer.replaceChildren();
       photoCount = 0;
