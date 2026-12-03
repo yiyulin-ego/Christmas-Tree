@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
-  <meta name="theme-color" content="#08111f" />
+  <meta name="theme-color" content="#0a1114" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>ShiLei Deng's Tree</title>
   <style>
@@ -21,16 +21,17 @@
       --shadow: 0 18px 44px rgba(0, 0, 0, .32);
     }
     * { box-sizing: border-box; }
-    html, body { margin: 0; min-height: 100%; background: #070f1b; }
+    html, body { margin: 0; min-height: 100%; background: #090d10; }
     body {
       color: var(--ink);
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Helvetica Neue", sans-serif;
       -webkit-font-smoothing: antialiased;
       overflow-x: hidden;
       background:
-        radial-gradient(circle at 20% 6%, rgba(83, 151, 255, .18), transparent 32%),
-        radial-gradient(circle at 90% 20%, rgba(98, 252, 224, .09), transparent 24%),
-        linear-gradient(160deg, #07101f 0%, #0b1726 55%, #08101c 100%);
+        radial-gradient(circle at 18% 8%, rgba(244, 176, 102, .13), transparent 32%),
+        radial-gradient(circle at 84% 22%, rgba(142, 48, 62, .11), transparent 28%),
+        radial-gradient(circle at 50% 82%, rgba(32, 113, 87, .12), transparent 42%),
+        linear-gradient(160deg, #090d10 0%, #0d1517 52%, #0b1012 100%);
     }
     button, input { font: inherit; }
     button { border: 0; color: inherit; }
@@ -42,10 +43,15 @@
     .date { text-align: right; color: var(--muted); font-size: 12px; line-height: 1.45; }
     .date strong { display: block; color: var(--gold); font-size: 17px; font-weight: 600; }
     .stage-shell { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 30px; background: radial-gradient(circle at 50% 45%, #082537 0%, #04111d 46%, #02070e 100%); box-shadow: var(--shadow); }
-    .stage-shell::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(112deg, rgba(255,255,255,.08), transparent 20%, transparent 76%, rgba(110,216,255,.06)); }
+    .stage-shell::before { content: ""; position: absolute; inset: 0; z-index: 4; pointer-events: none; background: linear-gradient(112deg, rgba(255,255,255,.07), transparent 20%, transparent 76%, rgba(110,216,255,.045)); }
+    .stage-shell::after { content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0; transition: opacity 2s ease; background: radial-gradient(circle at 50% 70%, rgba(165,71,46,.25), transparent 39%), radial-gradient(circle at 45% 28%, rgba(89,124,75,.13), transparent 46%), radial-gradient(circle at 50% 94%, rgba(155,47,53,.13), transparent 32%), linear-gradient(180deg, #0b1517 0%, #0b1315 57%, #120d10 100%); }
+    .stage-shell.warm::after { opacity: 1; }
     .stage-viewport { position: relative; width: 100%; aspect-ratio: 1 / 1.1; min-height: 430px; touch-action: none; overflow: hidden; }
-    .scene { position: absolute; inset: 0; }
-    #starCanvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .scene { position: absolute; inset: 0; z-index: 3; }
+    #starCanvas { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }
+    .greeting { position: absolute; top: 14%; left: 50%; z-index: 2; width: 94%; transform: translateX(-50%) translateY(8px) rotate(-4deg); pointer-events: none; text-align: center; font-family: "Snell Roundhand", "Brush Script MT", "Segoe Script", cursive; font-size: clamp(32px, 10.5vw, 60px); font-weight: 600; letter-spacing: -.055em; white-space: nowrap; opacity: 0; transition: opacity 1.4s ease .35s, transform 1.6s ease .35s; background: linear-gradient(105deg, #fff2d3 5%, #f4c97c 44%, #ffe9b8 82%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 0 14px rgba(241,185,102,.22)) drop-shadow(0 3px 1px rgba(45,19,11,.48)); }
+    .stage-shell.warm .greeting { opacity: .82; transform: translateX(-50%) translateY(0) rotate(-4deg); }
+    .greeting::after { content: ""; display: block; width: 48%; height: 1px; margin: 6px auto 0; background: linear-gradient(90deg, transparent, rgba(255,220,158,.54), transparent); }
     #treeCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
     .photo-layer { position: absolute; inset: 0; pointer-events: none; perspective: 850px; transform-style: preserve-3d; }
     .polaroid { position: absolute; width: var(--photo-width, 50px); padding: 4px 4px 12px; border-radius: 3px; background: #fcf9f2; box-shadow: 0 8px 20px rgba(0,0,0,.35); transform: translate(-50%, -50%) rotate(var(--tilt)); pointer-events: auto; cursor: zoom-in; user-select: none; touch-action: manipulation; will-change: transform, left, top, opacity; transition: width .22s ease, padding .22s ease, filter .22s ease; animation: arrive .5s cubic-bezier(.2,.8,.2,1) both; }
@@ -96,7 +102,7 @@
     .footer-note { margin: 18px 4px 0; color: rgba(167,183,201,.7); font-size: 10px; line-height: 1.6; text-align: center; }
     .sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
     /* 沉浸式画布：只保留圣诞树和手势交互。 */
-    body.guest-mode { overflow: hidden; background: #050d18; }
+    body.guest-mode { overflow: hidden; background: #090d10; }
     body.guest-mode .app { width: 100%; max-width: none; min-height: 100svh; padding: 0; }
     body.guest-mode .topbar,
     body.guest-mode .info-row,
@@ -105,7 +111,7 @@
     body.guest-mode .footer-note,
     body.guest-mode .stage-label,
     body.guest-mode .stage-tools { display: none; }
-    body.guest-mode .stage-shell { width: 100vw; height: 100svh; border: 0; border-radius: 0; box-shadow: none; background: #071321; }
+    body.guest-mode .stage-shell { width: 100vw; height: 100svh; border: 0; border-radius: 0; box-shadow: none; background: radial-gradient(circle at 50% 45%, #082537 0%, #04111d 46%, #02070e 100%); }
     body.guest-mode .stage-viewport { width: 100%; height: 100%; min-height: 100svh; aspect-ratio: auto; }
     body.guest-mode .scene { transform-origin: 50% 50%; }
     @media (min-width: 700px) { body { padding: 24px 0; } .app { min-height: 0; } }
@@ -118,6 +124,7 @@
     <section class="stage-shell" aria-label="可缩放的粒子圣诞树">
       <div class="stage-viewport" id="stageViewport">
         <canvas id="starCanvas" aria-hidden="true"></canvas>
+        <div class="greeting" aria-label="Merry Christmas!">Merry Christmas!</div>
         <div class="scene" id="scene">
           <canvas id="treeCanvas" aria-label="由发光粒子组成的圣诞树"></canvas>
           <div class="photo-layer" id="photoLayer" aria-live="polite"></div>
@@ -138,6 +145,7 @@
     const starCanvas = document.getElementById('starCanvas');
     const starCtx = starCanvas.getContext('2d');
     const stage = document.getElementById('stageViewport');
+    const stageShell = document.querySelector('.stage-shell');
     const scene = document.getElementById('scene');
     const photoLayer = document.getElementById('photoLayer');
     const playSlideshow = document.getElementById('playSlideshow');
@@ -187,7 +195,7 @@
         const radius = .58 + Math.sin(i * 1.7) * .035;
         particles.push({ x: Math.cos(angle) * radius, y: .93 + rand(-.012, .012), z: Math.sin(angle) * radius, size: rand(.8, 1.6), phase: rand(0, Math.PI*2), speed: rand(.8, 1.8), hue: i % 3 ? 'violet' : 'gold', flare: i % 5 === 0 });
       }
-      for (let i = 0; i < 230; i++) stars.push({ x: rand(0,1), y: rand(0,1), size: rand(.3,1.15), alpha: rand(.18,.78), flare: Math.random() < .08 });
+      for (let i = 0; i < 230; i++) stars.push({ x: rand(0,1), y: rand(0,1), size: rand(.3,1.15), alpha: rand(.2,.82), flare: Math.random() < .08, warm: Math.random() < .3 });
       const ornamentHues = ['gold','cyan','rose','violet','mint'];
       for (let i = 0; i < 54; i++) {
         const y = .16 + (i / 54) * .68 + rand(-.018,.018);
@@ -214,22 +222,24 @@
     }
     function drawBackground() {
       starCtx.clearRect(0, 0, cw, ch);
-      const halo = starCtx.createRadialGradient(cw * .5, ch * .36, 0, cw * .5, ch * .48, ch * .72);
-      halo.addColorStop(0, 'rgba(28, 107, 130, .18)');
-      halo.addColorStop(.44, 'rgba(10, 48, 72, .08)');
+      const warm = stageShell.classList.contains('warm');
+      const halo = starCtx.createRadialGradient(cw * .5, ch * .58, 0, cw * .5, ch * .5, ch * .74);
+      halo.addColorStop(0, warm ? 'rgba(180, 91, 57, .16)' : 'rgba(28, 107, 130, .17)');
+      halo.addColorStop(.34, warm ? 'rgba(41, 104, 92, .11)' : 'rgba(14, 68, 91, .09)');
+      halo.addColorStop(.72, warm ? 'rgba(72, 45, 59, .045)' : 'rgba(16, 39, 66, .035)');
       halo.addColorStop(1, 'rgba(1, 6, 13, 0)');
       starCtx.fillStyle = halo;
       starCtx.fillRect(0, 0, cw, ch);
       for (const star of stars) {
         const x = star.x * cw;
         const y = star.y * ch;
-        starCtx.fillStyle = `rgba(214,241,255,${star.alpha})`;
+        starCtx.fillStyle = warm && star.warm ? `rgba(255,225,178,${star.alpha})` : `rgba(214,241,255,${star.alpha})`;
         starCtx.fillRect(x - star.size * .5, y - star.size * .5, star.size, star.size);
         if (star.flare) {
           starCtx.beginPath();
           starCtx.moveTo(x - star.size * 3, y); starCtx.lineTo(x + star.size * 3, y);
           starCtx.moveTo(x, y - star.size * 3); starCtx.lineTo(x, y + star.size * 3);
-          starCtx.strokeStyle = `rgba(180,235,255,${star.alpha * .48})`;
+          starCtx.strokeStyle = warm && star.warm ? `rgba(255,205,137,${star.alpha * .52})` : `rgba(180,235,255,${star.alpha * .48})`;
           starCtx.lineWidth = .55;
           starCtx.stroke();
         }
@@ -307,12 +317,58 @@
       drawOrnaments(t); drawRibbon(t); drawStar(t); updatePhotoTransforms();
       requestAnimationFrame(drawTree);
     }
-    function drawStar(t) {
-      const q = project({ x: 0, y: .015, z: 0 });
-      const outer = Math.min(cw,ch)*.066*q.scale, inner = outer*.43;
-      ctx.save(); ctx.translate(q.x,q.y); ctx.rotate(Math.sin(t*.55)*.05);
-      ctx.beginPath(); for (let i=0;i<10;i++) { const a = -Math.PI/2 + i*Math.PI/5; const r = i%2 ? inner : outer; ctx.lineTo(Math.cos(a)*r, Math.sin(a)*r); }
-      ctx.closePath(); ctx.fillStyle = 'rgba(255,226,143,.98)'; ctx.shadowColor = 'rgba(116,244,255,.92)'; ctx.shadowBlur = 25; ctx.fill(); ctx.restore();
+    function drawStar() {
+      const center = project({ x: 0, y: .015, z: 0 });
+      const outer = Math.min(cw, ch) * .079 * renderZoom;
+      const thickness = outer * .32;
+      const cos = Math.cos(rotationY), sin = Math.sin(rotationY);
+      const source = Array.from({ length: 10 }, (_, index) => {
+        const angle = -Math.PI / 2 + index * Math.PI / 5;
+        const radius = index % 2 ? outer * .43 : outer;
+        return { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius };
+      });
+      function point3d(point, z) {
+        const rx = point.x * cos - z * sin;
+        const rz = point.x * sin + z * cos;
+        const perspective = 1 + rz / (outer * 5.2);
+        return { x: center.x + rx * perspective, y: center.y + point.y * perspective, z: rz };
+      }
+      const front = source.map((point) => point3d(point, thickness));
+      const back = source.map((point) => point3d(point, -thickness));
+      const surfaces = [
+        { points: front, kind: 'front', depth: front.reduce((sum, p) => sum + p.z, 0) / front.length },
+        { points: back, kind: 'back', depth: back.reduce((sum, p) => sum + p.z, 0) / back.length },
+      ];
+      for (let index = 0; index < source.length; index += 1) {
+        const next = (index + 1) % source.length;
+        const points = [front[index], front[next], back[next], back[index]];
+        surfaces.push({
+          points,
+          kind: 'side',
+          depth: points.reduce((sum, p) => sum + p.z, 0) / 4,
+          shade: index % 2 ? .78 : 1,
+        });
+      }
+      surfaces.sort((a, b) => a.depth - b.depth);
+      ctx.save();
+      ctx.lineJoin = 'round';
+      ctx.shadowColor = 'rgba(255,190,83,.78)';
+      ctx.shadowBlur = outer * .72;
+      for (const surface of surfaces) {
+        ctx.beginPath();
+        surface.points.forEach((point, index) => index ? ctx.lineTo(point.x, point.y) : ctx.moveTo(point.x, point.y));
+        ctx.closePath();
+        ctx.fillStyle = surface.kind === 'front'
+          ? 'rgba(255,224,126,.98)'
+          : surface.kind === 'back'
+            ? 'rgba(194,126,43,.98)'
+            : `rgba(${Math.round(236 * surface.shade)},${Math.round(172 * surface.shade)},${Math.round(58 * surface.shade)},.98)`;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,238,176,.5)';
+        ctx.lineWidth = .7;
+        ctx.stroke();
+      }
+      ctx.restore();
     }
     resizeCanvas(); requestAnimationFrame(drawTree); window.addEventListener('resize', resizeCanvas, { passive: true });
 
@@ -437,7 +493,6 @@
       });
       figure.addEventListener('pointerdown', (event) => {
         event.stopPropagation();
-        tryAutoplay();
       });
       figure.addEventListener('touchstart', (event) => event.stopPropagation(), { passive: true });
       photoLayer.appendChild(figure);
@@ -449,6 +504,8 @@
       if (slideshowRunning || !libraryState.photos.length) return;
       slideshowRunning = true;
       playSlideshow.hidden = true;
+      stageShell.classList.add('warm');
+      drawBackground();
       tryAutoplay();
       if (expandedPhoto) togglePhoto(expandedPhoto);
       photoLayer.replaceChildren();
@@ -522,9 +579,6 @@
         audioPending = false;
       }
     }
-    stage.addEventListener('touchstart', tryAutoplay, { passive: true });
-    stage.addEventListener('touchend', tryAutoplay, { passive: true });
-    stage.addEventListener('pointerdown', tryAutoplay);
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) loadLibrary().catch(() => {});
     });
