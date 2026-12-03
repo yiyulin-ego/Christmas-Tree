@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
   <meta name="theme-color" content="#08111f" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>粒子圣诞树 · 圣诞记忆</title>
+  <meta name="christmas-tree-api" content="" />
+  <title>ShiLeiDeng's Christmas Tree</title>
   <style>
     :root {
       --ink: #f7fbff;
@@ -78,7 +79,11 @@
     .control-btn { min-height: 38px; padding: 0 13px; border: 1px solid rgba(127,229,255,.38); border-radius: 999px; background: rgba(127,229,255,.1); color: var(--cyan); font-size: 12px; cursor: pointer; white-space: nowrap; }
     .control-btn:active { transform: translateY(1px); }
     .control-btn:disabled { opacity: .48; cursor: not-allowed; }
+    .control-btn[aria-busy="true"] { opacity: .7; cursor: wait; }
     .control-btn.secondary { border-color: rgba(255,255,255,.15); background: rgba(255,255,255,.06); color: var(--ink); }
+    .sync-input { min-width: 0; width: min(150px, 38vw); height: 38px; padding: 0 11px; border: 1px solid rgba(255,255,255,.15); border-radius: 11px; outline: 0; background: rgba(255,255,255,.06); color: var(--ink); font-size: 12px; }
+    .control-btn[hidden] { display: none; }
+    .sync-input:focus { border-color: rgba(127,229,255,.55); box-shadow: 0 0 0 2px rgba(127,229,255,.1); }
     .access { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 15px; padding: 0 3px; color: var(--muted); font-size: 11px; }
     .access strong { color: var(--mint); font-weight: 600; }
     .access a { color: var(--cyan); text-decoration: none; }
@@ -143,19 +148,27 @@
       <div class="control-card">
         <div class="control-icon music" aria-hidden="true"><span class="glyph">♫</span></div>
         <div class="control-copy"><strong>给树一首背景音乐</strong><span id="musicStatus">未选择音乐 · 点击后播放</span></div>
+        <button class="control-btn secondary" id="musicChangeBtn" hidden>更换</button>
         <button class="control-btn secondary" id="musicBtn">选择音乐</button>
         <input class="sr-only" id="musicInput" type="file" accept="audio/*" />
+      </div>
+      <div class="control-card">
+        <div class="control-icon" aria-hidden="true"><span class="glyph">⌁</span></div>
+        <div class="control-copy"><strong>云端同步密钥</strong><span>填写部署时设置的 OWNER_SECRET</span></div>
+        <input class="sync-input" id="syncKeyInput" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="OWNER_SECRET" />
       </div>
     </section>
 
     <div class="access"><span id="roleText">访客模式 · 只能欣赏</span><a id="ownerLink" href="?role=owner">我是树的主人 →</a></div>
-    <p class="footer-note">照片只保存在当前设备的浏览器会话中，不会上传。分享不带权限参数的链接，其他人将保持只读。</p>
+    <p class="footer-note">照片和音乐会加密传输到你的私人同步空间。分享不带主人参数的链接，其他人将保持只读。</p>
   </main>
 
-  <audio id="audio" loop></audio>
+  <audio id="audio" loop playsinline preload="auto"></audio>
   <script>
     const params = new URLSearchParams(location.search);
     const isOwner = params.get('role') === 'owner';
+    const apiBase = (document.querySelector('meta[name="christmas-tree-api"]')?.content || '').replace(/\/$/, '');
+    const ownerKeyStorage = 'christmas-tree-owner-sync-key-v1';
     document.body.classList.toggle('guest-mode', !isOwner);
     const canvas = document.getElementById('treeCanvas');
     const ctx = canvas.getContext('2d');
@@ -165,6 +178,7 @@
     const photoBtn = document.getElementById('photoBtn');
     const photoInput = document.getElementById('photoInput');
     const musicBtn = document.getElementById('musicBtn');
+    const musicChangeBtn = document.getElementById('musicChangeBtn');
     const musicInput = document.getElementById('musicInput');
     const audio = document.getElementById('audio');
     const photoStatus = document.getElementById('photoStatus');
@@ -173,6 +187,14 @@
     const ownerLink = document.getElementById('ownerLink');
     const zoomValue = document.getElementById('zoomValue');
     const zoomPill = document.getElementById('zoomPill');
+    const syncKeyInput = document.getElementById('syncKeyInput');
+    let cloudState = { photos: [], music: null, updatedAt: null };
+    let lastCloudSignature = '';
+    let guestAudioUnlocked = false;
+    let guestAudioPending = false;
+
+    const apiUrl = (path) => `${apiBase}${path}`;
+    const mediaUrl = (path) => /^https?:\/\//i.test(path) ? path : `${apiBase}${path}`;
 
     function icon(name) {
       const paths = { lock: '<path d="M7 10V7a5 5 0 0 1 10 0v3"/><rect width="14" height="11" x="5" y="10" rx="2"/><path d="M12 14v3"/>', pause: '<rect width="4" height="12" x="6" y="6" rx="1"/><rect width="4" height="12" x="14" y="6" rx="1"/>', play: '<path d="m8 5 11 7-11 7z"/>' };
@@ -189,11 +211,20 @@
       roleText.textContent = '访客模式 · 只能欣赏';
       ownerLink.textContent = '我是树的主人 →';
     } else {
-      roleText.innerHTML = '<strong>最高权限已验证</strong> · 这棵树只属于你';
+      roleText.innerHTML = '<strong>最高权限已验证</strong> · 正在连接云端同步';
       ownerLink.textContent = '分享只读链接 →';
-      ownerLink.href = location.href.replace(/[?&]role=owner/, '').replace(/[?&]$/, '');
-      photoStatus.textContent = '从手机相册选择，照片会变成拍立得挂件';
-      musicStatus.textContent = '从设备选择音乐，点击按钮开始播放';
+      const guestUrl = new URL(location.href);
+      guestUrl.searchParams.delete('role');
+      guestUrl.searchParams.delete('key');
+      ownerLink.href = guestUrl.toString();
+      photoStatus.textContent = '正在读取云端照片…';
+      musicStatus.textContent = '正在读取云端音乐…';
+      syncKeyInput.value = localStorage.getItem(ownerKeyStorage) || '';
+      syncKeyInput.addEventListener('change', () => {
+        const key = syncKeyInput.value.trim();
+        if (key) localStorage.setItem(ownerKeyStorage, key);
+        else localStorage.removeItem(ownerKeyStorage);
+      });
     }
 
     const rand = (a,b) => a + Math.random() * (b-a);
@@ -325,31 +356,105 @@
     stage.addEventListener('wheel', (e) => { e.preventDefault(); setZoom(zoom + (e.deltaY < 0 ? .08 : -.08)); }, { passive: false });
     function dist(a,b) { return Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY); }
 
-    const placements = [{y:.28,a:.35,t:-7},{y:.38,a:2.15,t:8},{y:.49,a:4.45,t:5},{y:.59,a:1.3,t:-6},{y:.7,a:3.7,t:3},{y:.34,a:5.35,t:-4}];
+    const placements = [
+      {y:.28,a:.35,t:-7}, {y:.38,a:2.15,t:8}, {y:.49,a:4.45,t:5}, {y:.59,a:1.3,t:-6},
+      {y:.7,a:3.7,t:3}, {y:.34,a:5.35,t:-4}, {y:.46,a:5.8,t:7}, {y:.62,a:2.7,t:-5}
+    ];
     let photoCount = 0;
-    photoBtn.addEventListener('click', () => { if (isOwner) photoInput.click(); });
-    photoInput.addEventListener('change', () => {
-      if (!isOwner) return;
-      const files = Array.from(photoInput.files || []).slice(0, 8);
-      files.forEach((file) => {
-        if (!file.type.startsWith('image/')) return;
-        const reader = new FileReader();
-        reader.onload = () => addPhoto(reader.result, file.name);
-        reader.readAsDataURL(file);
+
+    function getOwnerSyncKey() {
+      const key = syncKeyInput.value.trim() || localStorage.getItem(ownerKeyStorage) || '';
+      if (key) localStorage.setItem(ownerKeyStorage, key);
+      if (!key) syncKeyInput.focus();
+      return key;
+    }
+
+    async function ownerRequest(path, formData) {
+      const key = getOwnerSyncKey();
+      if (!key) throw new Error('请先填写云端同步密钥');
+      const response = await fetch(apiUrl(path), {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${key}` },
+        body: formData,
       });
-      photoInput.value = '';
-    });
-    function addPhoto(src, name) {
-      const pos = placements[photoCount % placements.length]; photoCount++;
-      const figure = document.createElement('figure'); figure.className = 'polaroid';
+      const result = await response.json().catch(() => ({}));
+      if (response.status === 401) {
+        localStorage.removeItem(ownerKeyStorage);
+        syncKeyInput.value = '';
+        syncKeyInput.focus();
+      }
+      if (!response.ok) throw new Error(result.error || `同步失败（${response.status}）`);
+      return result;
+    }
+
+    async function loadCloudState(forceRender = false) {
+      const response = await fetch(apiUrl('/api/tree'), { cache: 'no-store' });
+      if (!response.ok) throw new Error('云端同步服务尚未连接');
+      const state = await response.json();
+      cloudState = {
+        photos: Array.isArray(state.photos) ? state.photos : [],
+        music: state.music || null,
+        updatedAt: state.updatedAt || null,
+      };
+      const signature = JSON.stringify(cloudState);
+      if (forceRender || signature !== lastCloudSignature) {
+        renderCloudState();
+        lastCloudSignature = signature;
+      }
+      if (isOwner) {
+        roleText.innerHTML = '<strong>云端同步已连接</strong> · 照片和音乐会同步给访客';
+      }
+    }
+
+    function renderCloudState() {
+      photoLayer.replaceChildren();
+      photoCount = 0;
+      cloudState.photos.forEach((photo) => {
+        addPhoto(mediaUrl(photo.url), photo.name, photo.placement, photo.id);
+      });
+      const count = cloudState.photos.length;
+      if (isOwner) {
+        photoStatus.textContent = count
+          ? `${count} 张照片已同步 · 会随树体旋转`
+          : '还没有云端照片，可从手机相册添加';
+      }
+
+      const nextMusicId = cloudState.music?.id || '';
+      const wasPlaying = Boolean(audio.src) && !audio.paused;
+      if (nextMusicId && audio.dataset.cloudId !== nextMusicId) {
+        audio.src = mediaUrl(cloudState.music.url);
+        audio.dataset.cloudId = nextMusicId;
+        audio.load();
+        if (wasPlaying) audio.play().catch(() => {});
+      } else if (!nextMusicId) {
+        audio.pause();
+        audio.removeAttribute('src');
+        delete audio.dataset.cloudId;
+        audio.load();
+      }
+      if (isOwner) {
+        musicStatus.textContent = cloudState.music
+          ? `已同步 · ${cloudState.music.name}`
+          : '还没有云端音乐，可从设备添加';
+        musicBtn.textContent = cloudState.music ? '播放音乐' : '选择音乐';
+        musicChangeBtn.hidden = !cloudState.music;
+      }
+    }
+
+    function addPhoto(src, name, placement, remoteId = '') {
+      const pos = placement || placements[photoCount % placements.length];
+      photoCount += 1;
+      const figure = document.createElement('figure');
+      figure.className = 'polaroid';
+      if (remoteId) figure.dataset.photoId = remoteId;
       const level = (pos.y - .07) / .84;
       const radius = .045 + level * .47;
-      figure._world = { x: Math.cos(pos.a) * radius, y: pos.y, z: Math.sin(pos.a) * radius, angle: pos.a, tilt: pos.t };
-      figure.style.setProperty('--tilt', pos.t + 'deg');
-      figure.innerHTML = `<span class="pin"></span><img alt="${escapeHtml(name || '圣诞照片')}" src="${src}"><figcaption>圣诞 · 2025</figcaption>`;
+      const tilt = Number(pos.t) || 0;
+      const angle = Number(pos.a) || 0;
+      figure._world = { x: Math.cos(angle) * radius, y: Number(pos.y), z: Math.sin(angle) * radius, angle, tilt };
+      figure.style.setProperty('--tilt', `${tilt}deg`);
+      figure.innerHTML = `<span class="pin"></span><img alt="${escapeHtml(name || '圣诞照片')}" src="${escapeHtml(src)}"><figcaption>圣诞 · 2025</figcaption>`;
       photoLayer.appendChild(figure);
-      const count = photoLayer.children.length;
-      photoStatus.textContent = `${count} 张照片已挂上树 · 会随树体旋转`;
     }
     function updatePhotoTransforms() {
       Array.from(photoLayer.children).forEach((figure) => {
@@ -368,16 +473,163 @@
     }
     function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
-    musicBtn.addEventListener('click', () => {
+    function loadPhotoElement(file) {
+      return new Promise((resolve, reject) => {
+        const objectUrl = URL.createObjectURL(file);
+        const image = new Image();
+        image.onload = () => {
+          URL.revokeObjectURL(objectUrl);
+          resolve(image);
+        };
+        image.onerror = () => {
+          URL.revokeObjectURL(objectUrl);
+          reject(new Error(`无法读取 ${file.name || '照片'}`));
+        };
+        image.src = objectUrl;
+      });
+    }
+
+    async function preparePhoto(file) {
+      if (!file.type.startsWith('image/')) throw new Error(`${file.name || '文件'} 不是图片`);
+      try {
+        const image = await loadPhotoElement(file);
+        const maxSide = 1600;
+        const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+        const context = canvas.getContext('2d');
+        context.fillStyle = '#fcf9f2';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', .84));
+        if (!blob) throw new Error('照片压缩失败');
+        return new File([blob], `${(file.name || 'photo').replace(/\.[^.]+$/, '')}.jpg`, { type: 'image/jpeg' });
+      } catch (error) {
+        if (file.size <= 8 * 1024 * 1024) return file;
+        throw error;
+      }
+    }
+
+    photoBtn.addEventListener('click', () => {
+      if (isOwner) photoInput.click();
+    });
+    photoInput.addEventListener('change', async () => {
       if (!isOwner) return;
-      if (audio.src) { if (audio.paused) { audio.play(); musicBtn.textContent = '暂停音乐'; musicStatus.textContent = '正在播放 · 点击按钮暂停'; } else { audio.pause(); musicBtn.textContent = '播放音乐'; musicStatus.textContent = '已暂停 · 点击按钮继续'; } }
-      else musicInput.click();
+      const files = Array.from(photoInput.files || []).filter((file) => file.type.startsWith('image/'));
+      photoInput.value = '';
+      if (!files.length) return;
+      if (!getOwnerSyncKey()) return;
+
+      photoBtn.disabled = true;
+      photoBtn.setAttribute('aria-busy', 'true');
+      photoBtn.textContent = '上传中';
+      try {
+        if (!lastCloudSignature) await loadCloudState();
+        const available = Math.max(0, placements.length - cloudState.photos.length);
+        if (!available) throw new Error(`最多挂 ${placements.length} 张照片`);
+        const accepted = files.slice(0, available);
+        photoStatus.textContent = `正在压缩并同步 ${accepted.length} 张照片…`;
+        const prepared = [];
+        for (const file of accepted) prepared.push(await preparePhoto(file));
+        const start = cloudState.photos.length;
+        const nextPlacements = prepared.map((_, index) => placements[(start + index) % placements.length]);
+        const form = new FormData();
+        prepared.forEach((file) => form.append('files', file, file.name));
+        form.append('placements', JSON.stringify(nextPlacements));
+        const state = await ownerRequest('/api/tree/photos', form);
+        cloudState = state;
+        renderCloudState();
+        lastCloudSignature = JSON.stringify(cloudState);
+        photoStatus.textContent = `${cloudState.photos.length} 张照片已同步给所有访客`;
+      } catch (error) {
+        photoStatus.textContent = error.message;
+      } finally {
+        photoBtn.disabled = false;
+        photoBtn.removeAttribute('aria-busy');
+        photoBtn.textContent = '选择照片';
+      }
     });
-    musicInput.addEventListener('change', () => {
-      const file = musicInput.files && musicInput.files[0]; if (!file || !isOwner) return;
-      audio.src = URL.createObjectURL(file); audio.play().then(() => { musicBtn.textContent = '暂停音乐'; musicStatus.textContent = `正在播放 · ${file.name}`; }).catch(() => { musicBtn.textContent = '播放音乐'; musicStatus.textContent = `已载入 · ${file.name}`; });
+
+    musicBtn.addEventListener('click', async () => {
+      if (!isOwner) return;
+      if (!audio.src) {
+        musicInput.click();
+        return;
+      }
+      if (audio.paused) {
+        try {
+          await audio.play();
+          musicBtn.textContent = '暂停音乐';
+          musicStatus.textContent = `正在播放 · ${cloudState.music?.name || '背景音乐'}`;
+        } catch {
+          musicStatus.textContent = '音乐已同步，请再点击一次播放';
+        }
+      } else {
+        audio.pause();
+        musicBtn.textContent = '播放音乐';
+        musicStatus.textContent = cloudState.music ? `已暂停 · ${cloudState.music.name}` : '已暂停';
+      }
+    });
+
+    musicChangeBtn.addEventListener('click', () => musicInput.click());
+
+    musicInput.addEventListener('change', async () => {
+      if (!isOwner) return;
+      const file = musicInput.files?.[0];
       musicInput.value = '';
+      if (!file) return;
+      if (!getOwnerSyncKey()) return;
+      musicBtn.disabled = true;
+      musicBtn.setAttribute('aria-busy', 'true');
+      musicBtn.textContent = '上传中';
+      try {
+        musicStatus.textContent = `正在同步 ${file.name}…`;
+        const form = new FormData();
+        form.append('file', file, file.name);
+        const state = await ownerRequest('/api/tree/music', form);
+        cloudState = state;
+        renderCloudState();
+        lastCloudSignature = JSON.stringify(cloudState);
+        musicStatus.textContent = `已同步给所有访客 · ${file.name}`;
+      } catch (error) {
+        musicStatus.textContent = error.message;
+      } finally {
+        musicBtn.disabled = false;
+        musicBtn.removeAttribute('aria-busy');
+        musicBtn.textContent = audio.src ? '播放音乐' : '选择音乐';
+      }
     });
+
+    async function tryGuestPlayback() {
+      if (isOwner || guestAudioUnlocked || guestAudioPending || !audio.src) return;
+      guestAudioPending = true;
+      try {
+        await audio.play();
+        guestAudioUnlocked = true;
+        guestAudioPending = false;
+      } catch {
+        guestAudioPending = false;
+      }
+    }
+    stage.addEventListener('touchstart', tryGuestPlayback, { passive: true });
+    stage.addEventListener('touchend', tryGuestPlayback, { passive: true });
+    stage.addEventListener('pointerdown', tryGuestPlayback);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) loadCloudState().catch(() => {});
+    });
+    window.addEventListener('focus', () => loadCloudState().catch(() => {}));
+
+    loadCloudState().catch(() => {
+      if (isOwner) {
+        roleText.innerHTML = '<strong>云端同步未连接</strong> · 按 README 部署同步服务';
+        photoStatus.textContent = '无法读取云端照片';
+        musicStatus.textContent = '无法读取云端音乐';
+      }
+    });
+    window.setInterval(() => {
+      if (!document.hidden) loadCloudState().catch(() => {});
+    }, 30000);
   </script>
 </body>
 </html>
