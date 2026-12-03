@@ -50,6 +50,16 @@
     .photo-layer { position: absolute; inset: 0; pointer-events: none; perspective: 850px; transform-style: preserve-3d; }
     .polaroid { position: absolute; width: 74px; padding: 5px 5px 15px; border-radius: 3px; background: #fcf9f2; box-shadow: 0 8px 20px rgba(0,0,0,.35); transform: translate(-50%, -50%) rotate(var(--tilt)); pointer-events: auto; cursor: zoom-in; user-select: none; touch-action: manipulation; will-change: transform, left, top, opacity; transition: width .22s ease, padding .22s ease, filter .22s ease; animation: arrive .5s cubic-bezier(.2,.8,.2,1) both; }
     .polaroid.is-expanded { width: min(260px, 64vw); padding: 8px 8px 22px; cursor: zoom-out; filter: drop-shadow(0 18px 26px rgba(0,0,0,.48)); }
+    .slideshow-play { position: absolute; top: max(20px, env(safe-area-inset-top)); right: 20px; z-index: 20; display: grid; place-items: center; width: 48px; height: 48px; border: 1px solid rgba(255,255,255,.2); border-radius: 50%; background: rgba(4,15,27,.62); color: #fff; box-shadow: 0 10px 30px rgba(0,0,0,.32), inset 0 0 20px rgba(127,229,255,.08); backdrop-filter: blur(14px); cursor: pointer; }
+    .slideshow-play svg { width: 18px; height: 18px; margin-left: 2px; fill: currentColor; }
+    .slideshow-play[hidden] { display: none; }
+    .slideshow { position: absolute; inset: 0; z-index: 5000; display: grid; place-items: center; padding: 70px 34px; background: radial-gradient(circle at 50% 50%, rgba(1,9,16,.08), rgba(1,7,12,.34)); backdrop-filter: blur(1.5px); pointer-events: none; }
+    .slideshow[hidden] { display: none; }
+    .slideshow-card { width: min(270px, 70vw); padding: 9px 9px 24px; border-radius: 4px; background: #fcf9f2; box-shadow: 0 28px 70px rgba(0,0,0,.55); transform: rotate(-1.8deg); animation: slide-in .42s cubic-bezier(.2,.8,.2,1) both; }
+    .slideshow-card img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: #d8e1e8; }
+    .slideshow.is-out .slideshow-card { animation: slide-out .2s ease both; }
+    @keyframes slide-in { from { opacity: 0; transform: translateY(14px) scale(.94) rotate(-3deg); } to { opacity: 1; transform: rotate(-1.8deg); } }
+    @keyframes slide-out { to { opacity: 0; transform: translateY(-10px) scale(.96) rotate(-1.8deg); } }
     @keyframes arrive { from { opacity: 0; transform: translate(-50%, -40%) scale(.75) rotate(var(--tilt)); } to { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(var(--tilt)); } }
     .polaroid img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: #d9e2ec; }
     .polaroid .pin { position: absolute; width: 9px; height: 9px; top: -4px; left: calc(50% - 4px); border-radius: 50%; background: var(--rose); box-shadow: 0 0 0 2px rgba(255,255,255,.6), 0 2px 6px rgba(0,0,0,.3); }
@@ -112,6 +122,10 @@
           <canvas id="treeCanvas" aria-label="由发光粒子组成的圣诞树"></canvas>
           <div class="photo-layer" id="photoLayer" aria-live="polite"></div>
         </div>
+        <button class="slideshow-play" id="playSlideshow" type="button" aria-label="播放照片" disabled hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+        </button>
+        <div class="slideshow" id="slideshow" role="status" aria-live="polite" hidden></div>
       </div>
     </section>
   </main>
@@ -126,11 +140,14 @@
     const stage = document.getElementById('stageViewport');
     const scene = document.getElementById('scene');
     const photoLayer = document.getElementById('photoLayer');
+    const playSlideshow = document.getElementById('playSlideshow');
+    const slideshow = document.getElementById('slideshow');
     const audio = document.getElementById('audio');
     let libraryState = { photos: [], music: null, updatedAt: null };
     let lastLibrarySignature = '';
     let audioUnlocked = false;
     let audioPending = false;
+    let slideshowRunning = false;
 
     const apiUrl = (path) => path;
     const mediaUrl = (path) => path;
@@ -144,7 +161,7 @@
     let dpr = Math.min(2, window.devicePixelRatio || 1);
     let cw = 1, ch = 1;
     let rotationY = 0;
-    let rotationVelocity = .0018;
+    let spinBoost = 0;
     let renderZoom = 1;
     function resizeCanvas() {
       const rect = canvas.getBoundingClientRect();
@@ -252,8 +269,8 @@
     function drawTree(time) {
       ctx.clearRect(0, 0, cw, ch);
       const t = time * .001;
-      rotationY += rotationVelocity;
-      rotationVelocity *= .965;
+      rotationY += .0022 + spinBoost;
+      spinBoost *= .988;
       const glow = ctx.createRadialGradient(cw*.5, ch*.46, 5, cw*.5, ch*.5, ch*.58*renderZoom);
       glow.addColorStop(0, 'rgba(78, 240, 213, .16)'); glow.addColorStop(.42, 'rgba(52, 145, 210, .045)'); glow.addColorStop(1, 'rgba(2, 8, 15, 0)');
       ctx.fillStyle = glow; ctx.fillRect(0,0,cw,ch);
@@ -303,29 +320,50 @@
       renderZoom = Math.max(.82, Math.min(1.9, value));
     }
     let pinchStart = null, rotateStart = null;
+    function triggerSpinBoost(distance) {
+      if (distance < -22) spinBoost = Math.min(.03, .012 + Math.abs(distance) * .00035);
+    }
     stage.addEventListener('touchstart', (e) => {
       if (e.touches.length === 2) { pinchStart = { dist: dist(e.touches[0], e.touches[1]), zoom: renderZoom }; rotateStart = null; }
-      else if (e.touches.length === 1) rotateStart = { x: e.touches[0].clientX, rotation: rotationY };
+      else if (e.touches.length === 1) rotateStart = { x: e.touches[0].clientX };
     }, { passive: true });
     stage.addEventListener('touchmove', (e) => {
       if (e.touches.length === 2 && pinchStart) { e.preventDefault(); setZoom(pinchStart.zoom * dist(e.touches[0], e.touches[1]) / pinchStart.dist); }
-      else if (e.touches.length === 1 && rotateStart) { e.preventDefault(); const dx = e.touches[0].clientX - rotateStart.x; rotationY = rotateStart.rotation + dx * .012; rotationVelocity = dx * .00045; }
+      else if (e.touches.length === 1 && rotateStart && e.touches[0].clientX - rotateStart.x < -16) e.preventDefault();
     }, { passive: false });
-    stage.addEventListener('touchend', (e) => { if (e.touches.length < 2) pinchStart = null; if (e.touches.length === 0) rotateStart = null; }, { passive: true });
-    stage.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') { stage.setPointerCapture(e.pointerId); rotateStart = { x: e.clientX, rotation: rotationY }; } });
-    stage.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && rotateStart) { const dx = e.clientX - rotateStart.x; rotationY = rotateStart.rotation + dx * .009; rotationVelocity = dx * .00025; } });
-    stage.addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse') rotateStart = null; });
+    stage.addEventListener('touchend', (e) => {
+      if (e.touches.length < 2) pinchStart = null;
+      if (e.touches.length === 0 && rotateStart) {
+        triggerSpinBoost((e.changedTouches[0]?.clientX || rotateStart.x) - rotateStart.x);
+        rotateStart = null;
+      }
+    }, { passive: true });
+    stage.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && !e.target.closest('button, .polaroid')) {
+        stage.setPointerCapture(e.pointerId);
+        rotateStart = { x: e.clientX };
+      }
+    });
+    stage.addEventListener('pointerup', (e) => {
+      if (e.pointerType === 'mouse' && rotateStart) triggerSpinBoost(e.clientX - rotateStart.x);
+      if (e.pointerType === 'mouse') rotateStart = null;
+    });
     stage.addEventListener('wheel', (e) => { e.preventDefault(); setZoom(renderZoom + (e.deltaY < 0 ? .08 : -.08)); }, { passive: false });
     function dist(a,b) { return Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY); }
 
-    const placements = [
-      {y:.28,a:.35,t:-7}, {y:.38,a:2.15,t:8}, {y:.49,a:4.45,t:5}, {y:.59,a:1.3,t:-6},
-      {y:.7,a:3.7,t:3}, {y:.34,a:5.35,t:-4}, {y:.46,a:5.8,t:7}, {y:.62,a:2.7,t:-5}
-    ];
+    function makePlacement(index) {
+      const column = index % 5;
+      const row = Math.floor(index / 5);
+      return {
+        y: .24 + row * .145 + (column % 2) * .022,
+        a: column * Math.PI * 2 / 5 + row * .62,
+        t: [-7, 5, -3, 7, -5][index % 5],
+      };
+    }
     let photoCount = 0;
     let expandedPhoto = null;
 
-    async function loadLibrary(forceRender = false) {
+    async function loadLibrary() {
       const state = window.CHRISTMAS_LIBRARY;
       if (!state) throw new Error('请先运行 pnpm build 生成 library.js');
       libraryState = {
@@ -334,21 +372,15 @@
         updatedAt: state.updatedAt || null,
       };
       const signature = JSON.stringify(libraryState);
-      if (forceRender || signature !== lastLibrarySignature) {
-        renderLibrary();
+      if (signature !== lastLibrarySignature) {
+        applyLibrary();
         lastLibrarySignature = signature;
       }
     }
 
-    function renderLibrary() {
-      expandedPhoto = null;
-      photoLayer.replaceChildren();
-      photoCount = 0;
-      libraryState.photos.forEach((photo) => {
-        addPhoto(mediaUrl(photo.url), photo.name, photo.placement, photo.id);
-      });
-      const count = libraryState.photos.length;
-
+    function applyLibrary() {
+      playSlideshow.disabled = libraryState.photos.length === 0;
+      playSlideshow.hidden = libraryState.photos.length === 0;
       const nextMusicId = libraryState.music?.id || '';
       const wasPlaying = Boolean(audio.src) && !audio.paused;
       if (nextMusicId && audio.dataset.localId !== nextMusicId) {
@@ -365,7 +397,7 @@
     }
 
     function addPhoto(src, name, placement, remoteId = '') {
-      const pos = placement || placements[photoCount % placements.length];
+      const pos = placement || makePlacement(photoCount);
       photoCount += 1;
       const figure = document.createElement('figure');
       figure.className = 'polaroid';
@@ -398,6 +430,32 @@
       figure.addEventListener('touchstart', (event) => event.stopPropagation(), { passive: true });
       photoLayer.appendChild(figure);
     }
+    function delay(ms) {
+      return new Promise((resolve) => window.setTimeout(resolve, ms));
+    }
+    async function startSlideshow() {
+      if (slideshowRunning || !libraryState.photos.length) return;
+      slideshowRunning = true;
+      playSlideshow.hidden = true;
+      tryAutoplay();
+      if (expandedPhoto) togglePhoto(expandedPhoto);
+      photoLayer.replaceChildren();
+      photoCount = 0;
+      for (const [index, photo] of libraryState.photos.entries()) {
+        slideshow.classList.remove('is-out');
+        slideshow.innerHTML = `<div class="slideshow-card"><img alt="${escapeHtml(photo.name || `照片 ${index + 1}`)}" src="${escapeHtml(mediaUrl(photo.url))}"></div>`;
+        slideshow.hidden = false;
+        await delay(1350);
+        slideshow.classList.add('is-out');
+        await delay(210);
+        slideshow.hidden = true;
+        addPhoto(mediaUrl(photo.url), photo.name, makePlacement(index), photo.id);
+        updatePhotoTransforms();
+        await delay(80);
+      }
+      slideshowRunning = false;
+    }
+    playSlideshow.addEventListener('click', startSlideshow);
     function togglePhoto(figure) {
       if (expandedPhoto) {
         expandedPhoto.classList.remove('is-expanded');
