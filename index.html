@@ -269,7 +269,7 @@
     function drawTree(time) {
       ctx.clearRect(0, 0, cw, ch);
       const t = time * .001;
-      rotationY += .0022 + spinBoost;
+      rotationY += .0044 + spinBoost;
       spinBoost *= .988;
       const glow = ctx.createRadialGradient(cw*.5, ch*.46, 5, cw*.5, ch*.5, ch*.58*renderZoom);
       glow.addColorStop(0, 'rgba(78, 240, 213, .16)'); glow.addColorStop(.42, 'rgba(52, 145, 210, .045)'); glow.addColorStop(1, 'rgba(2, 8, 15, 0)');
@@ -321,7 +321,7 @@
     }
     let pinchStart = null, rotateStart = null;
     function triggerSpinBoost(distance) {
-      if (distance < -22) spinBoost = Math.min(.03, .012 + Math.abs(distance) * .00035);
+      if (distance < -22) spinBoost = Math.min(.06, .024 + Math.abs(distance) * .0007);
     }
     stage.addEventListener('touchstart', (e) => {
       if (e.touches.length === 2) { pinchStart = { dist: dist(e.touches[0], e.touches[1]), zoom: renderZoom }; rotateStart = null; }
@@ -353,10 +353,10 @@
 
     function makePlacement(index) {
       const tiers = [
-        { count: 3, y: .29, offset: 0, width: 40 },
-        { count: 3, y: .44, offset: Math.PI / 3, width: 44 },
-        { count: 4, y: .59, offset: Math.PI / 4, width: 48 },
-        { count: 5, y: .75, offset: Math.PI / 5, width: 52 },
+        { count: 3, y: .29, offset: 0, width: 40, radius: .16 },
+        { count: 3, y: .44, offset: Math.PI / 3, width: 44, radius: .21 },
+        { count: 4, y: .59, offset: Math.PI / 4, width: 48, radius: .26 },
+        { count: 5, y: .75, offset: Math.PI / 5, width: 52, radius: .31 },
       ];
       let tierIndex = 0;
       let offset = index;
@@ -370,6 +370,7 @@
         a: tier.offset + offset * Math.PI * 2 / tier.count,
         t: offset % 2 ? 4 : -4,
         width: tier.width,
+        radius: tier.radius,
       };
     }
     let photoCount = 0;
@@ -414,11 +415,9 @@
       const figure = document.createElement('figure');
       figure.className = 'polaroid';
       if (remoteId) figure.dataset.photoId = remoteId;
-      const level = (pos.y - .07) / .84;
-      const radius = .045 + level * .56;
       const tilt = Number(pos.t) || 0;
       const angle = Number(pos.a) || 0;
-      figure._world = { x: Math.cos(angle) * radius, y: Number(pos.y), z: Math.sin(angle) * radius, angle, tilt };
+      figure._orbit = { y: Number(pos.y), phase: angle, tilt, radius: Number(pos.radius) || .2 };
       figure.style.setProperty('--photo-width', `${Number(pos.width) || 50}px`);
       figure.style.setProperty('--tilt', `${tilt}deg`);
       figure.setAttribute('role', 'button');
@@ -484,9 +483,8 @@
       updatePhotoTransforms();
     }
     function updatePhotoTransforms() {
-      const placed = [];
       Array.from(photoLayer.children).forEach((figure) => {
-        if (!figure._world) return;
+        if (!figure._orbit) return;
         if (figure === expandedPhoto) {
           figure.style.left = '50%';
           figure.style.top = '50%';
@@ -495,23 +493,21 @@
           figure.style.transform = 'translate(-50%, -50%) rotateZ(0deg) rotateY(0deg) scale(1)';
           return;
         }
-        const p = project(figure._world);
-        placed.push({ figure, p });
-      });
-      const centerOffset = placed.length
-        ? -(placed.reduce((total, item) => total + item.p.x, 0) / placed.length - cw * .5)
-        : 0;
-      for (const { figure, p } of placed) {
-        const front = Math.max(0, Math.min(1, (p.rz + .58) / 1.16));
-        const faceTurn = Math.cos(rotationY + figure._world.angle) * 28;
-        const tilt = figure._world.tilt + Math.sin(rotationY + figure._world.angle) * 5;
-        const scale = .62 + p.scale * .5;
-        figure.style.left = `${p.x + centerOffset}px`;
-        figure.style.top = `${p.y}px`;
-        figure.style.opacity = `${expandedPhoto ? .2 : .5 + front * .5}`;
-        figure.style.zIndex = String(Math.round((p.rz + 1) * 100));
+        const orbit = figure._orbit;
+        const angle = rotationY + orbit.phase;
+        const depth = Math.cos(angle);
+        const baseY = ch * (.065 + orbit.y * .86);
+        const x = cw * .43 + Math.sin(angle) * cw * orbit.radius * renderZoom;
+        const y = ch * .5 + (baseY - ch * .5) * renderZoom;
+        const faceTurn = Math.sin(angle) * 24;
+        const tilt = orbit.tilt + Math.cos(angle) * 4;
+        const scale = renderZoom * (.88 + depth * .12);
+        figure.style.left = `${x}px`;
+        figure.style.top = `${y}px`;
+        figure.style.opacity = `${expandedPhoto ? .2 : .58 + (depth + 1) * .21}`;
+        figure.style.zIndex = String(Math.round((depth + 1) * 100));
         figure.style.transform = `translate(-50%, -50%) rotateZ(${tilt}deg) rotateY(${faceTurn}deg) scale(${scale})`;
-      }
+      });
     }
     function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
